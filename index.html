@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Speed Tap Pro</title>
+    <style>
+        body {
+            margin: 0; padding: 0; overflow: hidden;
+            background: #0f0c29; 
+            background: linear-gradient(to bottom, #24243e, #302b63, #0f0c29);
+            font-family: 'Segoe UI', sans-serif;
+            height: 100vh; color: white; touch-action: manipulation;
+        }
+        #game-container { width: 100%; height: 100%; position: relative; }
+        
+        #target {
+            width: 80px; height: 80px; 
+            background: radial-gradient(circle, #00f2fe 0%, #4facfe 100%);
+            border-radius: 50%; position: absolute; cursor: pointer;
+            box-shadow: 0 0 30px #00f2fe; display: none;
+            border: 4px solid white; transition: transform 0.1s;
+        }
+        #target:active { transform: scale(0.8); }
+
+        #ui {
+            position: absolute; top: 40px; left: 0; width: 100%;
+            text-align: center; pointer-events: none; z-index: 5;
+        }
+        .score-box { font-size: 32px; font-weight: 900; text-shadow: 0 0 10px rgba(0,242,254,0.8); }
+        
+        #menu {
+            position: absolute; background: rgba(0,0,0,0.9);
+            width: 100%; height: 100%; display: flex;
+            flex-direction: column; justify-content: center;
+            align-items: center; z-index: 10; text-align: center;
+        }
+        
+        .high-score-tag { color: #ffcc00; font-size: 18px; margin-bottom: 20px; }
+        
+        .btn {
+            background: #00f2fe; color: #0f0c29; border: none;
+            padding: 20px 50px; border-radius: 50px;
+            font-size: 22px; font-weight: bold; cursor: pointer;
+            box-shadow: 0 10px 20px rgba(0,242,254,0.4);
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <div id="menu">
+            <h1 style="font-size: 48px; margin-bottom: 10px;">SPEED TAP</h1>
+            <div class="high-score-tag" id="high-score-display">TOP SCORE: 0</div>
+            <button class="btn" onclick="startGame()">PLAY NOW</button>
+        </div>
+
+        <div id="ui">
+            <div class="score-box">SCORE: <span id="score">0</span></div>
+        </div>
+
+        <div id="target"></div>
+    </div>
+
+    <script>
+        // Audio Synthesis (No external files needed!)
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        function playSound(freq, type, duration) {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + duration);
+        }
+
+        const target = document.getElementById('target');
+        const scoreEl = document.getElementById('score');
+        const highScoreDisplay = document.getElementById('high-score-display');
+        const menu = document.getElementById('menu');
+        
+        let score = 0;
+        let gameActive = false;
+        let speed = 1200;
+        let timer;
+
+        // Load High Score from Phone Storage
+        let savedScore = localStorage.getItem('speedTapHS') || 0;
+        highScoreDisplay.innerText = "TOP SCORE: " + savedScore;
+
+        function moveTarget() {
+            if (!gameActive) return;
+            
+            const x = Math.random() * (window.innerWidth - 100);
+            const y = Math.random() * (window.innerHeight - 200) + 100;
+            
+            target.style.left = x + 'px';
+            target.style.top = y + 'px';
+            target.style.display = 'block';
+
+            timer = setTimeout(gameOver, speed);
+        }
+
+        target.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            hitTarget();
+        });
+
+        function hitTarget() {
+            if (!gameActive) return;
+            clearTimeout(timer);
+            
+            playSound(600 + (score * 20), 'sine', 0.1); // Dynamic sound gets higher
+            score++;
+            scoreEl.innerText = score;
+            
+            if (score % 5 === 0 && speed > 350) {
+                speed -= 70;
+                document.body.style.background = "#1a2a6c"; // Flash color
+                setTimeout(() => document.body.style.background = "", 100);
+            }
+            
+            moveTarget();
+        }
+
+        function startGame() {
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            score = 0;
+            speed = 1200;
+            scoreEl.innerText = score;
+            gameActive = true;
+            menu.style.display = 'none';
+            moveTarget();
+        }
+
+        function gameOver() {
+            gameActive = false;
+            target.style.display = 'none';
+            playSound(150, 'sawtooth', 0.5); // Buzz sound
+
+            if (score > savedScore) {
+                savedScore = score;
+                localStorage.setItem('speedTapHS', savedScore);
+                highScoreDisplay.innerText = "NEW TOP SCORE: " + savedScore;
+            } else {
+                highScoreDisplay.innerText = "TOP SCORE: " + savedScore;
+            }
+            
+            menu.style.display = 'flex';
+        }
+    </script>
+</body>
+</html>
+
